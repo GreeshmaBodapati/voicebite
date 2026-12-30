@@ -1,0 +1,42 @@
+services:
+  mongo:
+    image: mongo:8
+    container_name: voicebite-mongo-compose
+    ports:
+      - "27017:27017"
+    volumes:
+      - voicebite-mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand({ ping: 1 })"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  backend:
+    build: ./backend
+    container_name: voicebite-backend-compose
+    environment:
+      MONGODB_URI: mongodb://mongo:27017
+      MONGODB_DB_NAME: voicebite
+      JWT_SECRET: change-me-in-production
+      CORS_ORIGINS: http://localhost:5173
+      DELIVERY_FEE: "30"
+      TAX_RATE_PERCENT: "5"
+    ports:
+      - "8000:8000"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    container_name: voicebite-frontend-compose
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  voicebite-mongo-data:
